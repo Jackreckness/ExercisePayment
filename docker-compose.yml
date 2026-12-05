@@ -1,0 +1,103 @@
+# Local run: `docker compose up --build`
+# User test / password 123 is for these throwaway local containers only; the apps use
+# the same values as defaults in their application.yml.
+
+x-rabbitmq: &rabbitmq
+  SPRING_RABBITMQ_HOST: rabbitmq
+
+x-depends: &depends
+  postgres:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+
+services:
+  payment-service:
+    build:
+      context: .
+      args:
+        MODULE: payment-service
+    ports:
+      - "8080:8080"
+    environment:
+      <<: *rabbitmq
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payments
+    depends_on: *depends
+
+  notification:
+    build:
+      context: .
+      args:
+        MODULE: notification
+    environment:
+      <<: *rabbitmq
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification
+    depends_on: *depends
+
+  fraud-screening:
+    build:
+      context: .
+      args:
+        MODULE: fraud-screening
+    environment:
+      <<: *rabbitmq
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fraud
+      # Set PAYMENT_SERVICE_URL=http://host.docker.internal:8080 when the payment service runs in your IDE.
+      PAYMENT_SERVICE_BASE_URL: ${PAYMENT_SERVICE_URL:-http://payment-service:8080}
+      # The fake fraud provider answers instead of the vendor; these set how unreliable it is.
+      FRAUD_FAKE_FAILURE_RATE: ${FRAUD_FAILURE_RATE:-0.3}
+      FRAUD_FAKE_DELAY_RATE: ${FRAUD_DELAY_RATE:-0.1}
+    depends_on: *depends
+
+  ledger:
+    build:
+      context: .
+      args:
+        MODULE: ledger
+    environment:
+      <<: *rabbitmq
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ledger
+    depends_on: *depends
+
+  # One server, four databases. On its first start Postgres runs database/init.sh,
+  # which creates the databases and tables from the scripts in database/.
+  # After changing a script: docker compose down -v
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: "123"
+    ports:
+      # 5433 on the host so it does not clash with a Postgres already installed locally.
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./database:/database:ro
+      - ./database/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      # Over TCP on purpose: Postgres only listens there once init.sh has finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U test -d payments"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: test
+      RABBITMQ_DEFAULT_PASS: "123"
+    ports:
+      - "5672:5672"     # AMQP, for an app running in your IDE
+      - "15672:15672"   # management console, user test / 123
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:
+  rabbitmq-data:

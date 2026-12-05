@@ -1,0 +1,56 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: payments-test
+
+resources:
+  - ../../base
+
+# The pipeline pins the exact images with `kustomize edit set image`.
+images:
+  - name: payment-service
+    newName: registry.example.com/payments/payment-service
+    newTag: latest
+  - name: fraud-screening
+    newName: registry.example.com/payments/fraud-screening
+    newTag: latest
+  - name: notification
+    newName: registry.example.com/payments/notification
+    newTag: latest
+  - name: ledger
+    newName: registry.example.com/payments/ledger
+    newTag: latest
+
+replicas:
+  - name: payment-service
+    count: 1
+  - name: fraud-screening
+    count: 1
+  - name: notification
+    count: 1
+  - name: ledger
+    count: 1
+
+configMapGenerator:
+  - name: payment-service-config
+    behavior: merge
+    literals:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://payments-db.payments-test.svc:5432/payments
+      - SPRING_RABBITMQ_HOST=rabbitmq.messaging-test.svc
+  - name: fraud-screening-config
+    behavior: merge
+    literals:
+      # The vendor's sandbox: same API, test decisions, no billing.
+      - FRAUD_PROVIDER_BASE_URL=https://sandbox.fraud-provider.example.com
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://payments-db.payments-test.svc:5432/fraud
+      - SPRING_RABBITMQ_HOST=rabbitmq.messaging-test.svc
+  - name: notification-config
+    behavior: merge
+    literals:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://payments-db.payments-test.svc:5432/notification
+      - SPRING_RABBITMQ_HOST=rabbitmq.messaging-test.svc
+  - name: ledger-config
+    behavior: merge
+    literals:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://payments-db.payments-test.svc:5432/ledger
+      - SPRING_RABBITMQ_HOST=rabbitmq.messaging-test.svc

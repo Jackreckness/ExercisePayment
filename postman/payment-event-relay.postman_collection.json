@@ -1,0 +1,169 @@
+{
+  "info": {
+    "name": "Payment Event Relay",
+    "description": "Local requests for the payment service. Run 'Submit a payment' first: it creates a new idempotency key and saves the payment id for the requests after it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "idempotencyKey", "value": "" },
+    { "key": "paymentId", "value": "" },
+    { "key": "executionDate", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Tomorrow, so the execution date is never in the past.",
+          "const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);",
+          "pm.collectionVariables.set('executionDate', tomorrow.toISOString().slice(0, 10));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Submit a payment",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('paymentId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+        ],
+        "url": "{{baseUrl}}/payments",
+        "description": "Under 1000 the fake fraud provider accepts, under 10000 it asks for review, and 10000 or more it declines.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sourceAccount\": \"02-0500-0123456-00\",\n  \"destination\": { \"name\": \"John Well\", \"accountNumber\": \"12-3140-0456789-001\" },\n  \"amount\": { \"value\": \"1250.00\", \"currency\": \"NZD\" },\n  \"reference\": \"Invoice 1042\",\n  \"requestedExecutionDate\": \"{{executionDate}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Retry the same payment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 with the same payment', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('paymentId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+        ],
+        "url": "{{baseUrl}}/payments",
+        "description": "Same key and same body: the original payment comes back and nothing new is published.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sourceAccount\": \"02-0500-0123456-00\",\n  \"destination\": { \"name\": \"John Well\", \"accountNumber\": \"12-3140-0456789-001\" },\n  \"amount\": { \"value\": \"1250.00\", \"currency\": \"NZD\" },\n  \"reference\": \"Invoice 1042\",\n  \"requestedExecutionDate\": \"{{executionDate}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Reuse the key with a different amount",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('409 Conflict', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+        ],
+        "url": "{{baseUrl}}/payments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sourceAccount\": \"02-0500-0123456-00\",\n  \"destination\": { \"name\": \"John Well\", \"accountNumber\": \"12-3140-0456789-001\" },\n  \"amount\": { \"value\": \"9999.00\", \"currency\": \"NZD\" },\n  \"reference\": \"Invoice 1042\",\n  \"requestedExecutionDate\": \"{{executionDate}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Get the payment",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/payments/{{paymentId}}",
+        "description": "fraudScreening.status is PENDING until fraud-screening has sent its decision, usually within a few seconds; longer when the fake provider fails or times out."
+      }
+    },
+    {
+      "name": "Invalid payment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('400 listing each field', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "url": "{{baseUrl}}/payments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sourceAccount\": \"0205000123456\",\n  \"destination\": { \"name\": \"John Well\", \"accountNumber\": \"12-3140-0456789-001\" },\n  \"amount\": { \"value\": \"-5.005\", \"currency\": \"EUR\" },\n  \"reference\": \"Invoice 1042\",\n  \"requestedExecutionDate\": \"2020-01-01\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Record a screening result (fraud-screening only)",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/payments/{{paymentId}}/screening",
+        "description": "What the fraud-screening app sends. Not for channels. A decision is final, so this changes nothing if the payment already has one.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"COMPLETED\",\n  \"decision\": \"REVIEW\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/actuator/health"
+      }
+    }
+  ]
+}

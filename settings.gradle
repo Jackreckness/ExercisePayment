@@ -1,0 +1,11 @@
+plugins {
+    // lets Gradle download JDK 25 if it is not installed
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'payment-event-relay'
+
+include 'common', 'payment-service', 'notification', 'fraud-screening', 'ledger'
+
+// The three simulated downstream apps live under consumers/.
+['notification', 'fraud-screening', 'ledger'].each { project(":$it").projectDir = file("consumers/$it") }

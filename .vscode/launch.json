@@ -1,0 +1,40 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "payment-service",
+      "request": "launch",
+      "mainClass": "com.jack.payment.PaymentServiceApplication",
+      "projectName": "payment-service"
+    },
+    {
+      "type": "java",
+      "name": "notification",
+      "request": "launch",
+      "mainClass": "com.jack.notification.NotificationApplication",
+      "projectName": "notification"
+    },
+    {
+      "type": "java",
+      "name": "fraud-screening",
+      "request": "launch",
+      "mainClass": "com.jack.fraudscreening.FraudScreeningApplication",
+      "projectName": "fraud-screening"
+    },
+    {
+      "type": "java",
+      "name": "ledger",
+      "request": "launch",
+      "mainClass": "com.jack.ledger.LedgerApplication",
+      "projectName": "ledger"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "All four services",
+      "configurations": ["payment-service", "notification", "fraud-screening", "ledger"],
+      "stopAll": true
+    }
+  ]
+}

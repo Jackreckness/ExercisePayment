@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: fraud-screening
+  # Defaults for running on your machine against the docker compose Postgres and RabbitMQ.
+  # Docker and Kubernetes override them with environment variables (SPRING_DATASOURCE_URL, ...).
+  datasource:
+    url: jdbc:postgresql://localhost:5433/fraud
+    username: test
+    password: "123"
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: test
+    password: "123"
+    listener:
+      simple:
+        prefetch: 10
+
+# Work arrives from RabbitMQ; HTTP only serves the health checks used by Kubernetes.
+# Each app has its own port so they can all run on one machine.
+server:
+  port: 8081
+
+inbox:
+  max-attempts: 5
+  # Must stay longer than one attempt can take (the timeouts below added together).
+  retry-delay: 10s
+  poll-interval: 1s
+
+fraud:
+  provider:
+    base-url: https://fraud-provider.example.com
+    api-key: ""
+    connect-timeout: 1s
+    read-timeout: 3s
+  # Local runs answer provider calls with a fake instead of calling base-url.
+  # To use a real provider: FRAUD_FAKE_ENABLED=false, FRAUD_PROVIDER_BASE_URL and FRAUD_PROVIDER_API_KEY.
+  fake:
+    enabled: true
+    failure-rate: 0.3
+    delay-rate: 0.1
+
+# Where the decision is sent so it shows on GET /payments/{id}.
+payment-service:
+  base-url: http://localhost:8080
+  connect-timeout: 1s
+  read-timeout: 3s

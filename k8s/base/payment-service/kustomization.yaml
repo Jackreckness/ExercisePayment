@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - deployment.yaml
+  - service.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: payment-service
+    includeSelectors: true
+
+# Values shared by every environment; overlays add or override.
+configMapGenerator:
+  - name: payment-service-config
+    literals:
+      - PAYMENT_SUPPORTED_CURRENCIES=NZD,AUD,USD
+      - PAYMENT_OUTBOX_POLL_INTERVAL=1s
+      - PAYMENT_OUTBOX_BATCH_SIZE=50
+      - PAYMENT_OUTBOX_CONFIRM_TIMEOUT=5s

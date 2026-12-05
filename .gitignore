@@ -1,0 +1,7 @@
+.gradle/
+build/
+.idea/
+*.iml
+.vscode/*
+!.vscode/launch.json
+.DS_Store

@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - deployment.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: fraud-screening
+    includeSelectors: true
+
+# Values shared by every environment; overlays add the provider URL and infrastructure hosts.
+configMapGenerator:
+  - name: fraud-screening-config
+    literals:
+      # Always the real provider when deployed; the fake is for local runs only.
+      - FRAUD_FAKE_ENABLED=false
+      - FRAUD_PROVIDER_CONNECT_TIMEOUT=1s
+      - FRAUD_PROVIDER_READ_TIMEOUT=3s
+      # Retries: 5 attempts, 10s apart (longer than one attempt can take), then FAILED.
+      - INBOX_MAX_ATTEMPTS=5
+      - INBOX_RETRY_DELAY=10s
+      - INBOX_POLL_INTERVAL=1s
+      # The decision is sent back through payment-service's Service in the same namespace.
+      - PAYMENT_SERVICE_BASE_URL=http://payment-service
+      - PAYMENT_SERVICE_CONNECT_TIMEOUT=1s
+      - PAYMENT_SERVICE_READ_TIMEOUT=3s

@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fraud-screening
+spec:
+  # Several replicas can share the work: each inbox row is claimed with SKIP LOCKED.
+  replicas: 1
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: app
+          image: fraud-screening
+          ports:
+            # Only for health checks: work arrives from RabbitMQ, so there is no Service.
+            - name: http
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: fraud-screening-config
+          env:
+            # Credentials come from a Secret that is not in this repository.
+            # It is created per environment by the platform's secret manager.
+            - name: FRAUD_PROVIDER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fraud-screening-credentials
+                  key: fraud-provider-api-key
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: fraud-screening-credentials
+                  key: db-username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fraud-screening-credentials
+                  key: db-password
+            - name: SPRING_RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: fraud-screening-credentials
+                  key: rabbitmq-username
+            - name: SPRING_RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fraud-screening-credentials
+                  key: rabbitmq-password
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 512Mi
+          # A JVM takes a while to start, so liveness waits before its first check.
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http

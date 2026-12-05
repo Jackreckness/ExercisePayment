@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: ledger
+  # Defaults for running on your machine against the docker compose Postgres and RabbitMQ.
+  # Docker and Kubernetes override them with environment variables (SPRING_DATASOURCE_URL, ...).
+  datasource:
+    url: jdbc:postgresql://localhost:5433/ledger
+    username: test
+    password: "123"
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: test
+    password: "123"
+    listener:
+      simple:
+        prefetch: 10
+
+# Work arrives from RabbitMQ; HTTP only serves the health checks used by Kubernetes.
+# Each app has its own port so they can all run on one machine.
+server:
+  port: 8083
+
+inbox:
+  max-attempts: 5
+  retry-delay: 10s
+  poll-interval: 1s

@@ -1,0 +1,64 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: payments-prod
+
+resources:
+  - ../../base
+
+# The pipeline pins the exact images with `kustomize edit set image`.
+images:
+  - name: payment-service
+    newName: registry.example.com/payments/payment-service
+    newTag: latest
+  - name: fraud-screening
+    newName: registry.example.com/payments/fraud-screening
+    newTag: latest
+  - name: notification
+    newName: registry.example.com/payments/notification
+    newTag: latest
+  - name: ledger
+    newName: registry.example.com/payments/ledger
+    newTag: latest
+
+replicas:
+  - name: payment-service
+    count: 3
+  - name: fraud-screening
+    count: 2
+  - name: notification
+    count: 2
+  - name: ledger
+    count: 2
+
+configMapGenerator:
+  - name: payment-service-config
+    behavior: merge
+    literals:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://payments-db.payments-prod.svc:5432/payments?sslmode=require
+      - SPRING_RABBITMQ_HOST=rabbitmq.messaging-prod.svc
+      - SPRING_RABBITMQ_PORT=5671
+      - SPRING_RABBITMQ_SSL_ENABLED=true
+      - PAYMENT_OUTBOX_BATCH_SIZE=200
+  - name: fraud-screening-config
+    behavior: merge
+    literals:
+      - FRAUD_PROVIDER_BASE_URL=https://api.fraud-provider.example.com
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://payments-db.payments-prod.svc:5432/fraud?sslmode=require
+      - SPRING_RABBITMQ_HOST=rabbitmq.messaging-prod.svc
+      - SPRING_RABBITMQ_PORT=5671
+      - SPRING_RABBITMQ_SSL_ENABLED=true
+  - name: notification-config
+    behavior: merge
+    literals:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://payments-db.payments-prod.svc:5432/notification?sslmode=require
+      - SPRING_RABBITMQ_HOST=rabbitmq.messaging-prod.svc
+      - SPRING_RABBITMQ_PORT=5671
+      - SPRING_RABBITMQ_SSL_ENABLED=true
+  - name: ledger-config
+    behavior: merge
+    literals:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://payments-db.payments-prod.svc:5432/ledger?sslmode=require
+      - SPRING_RABBITMQ_HOST=rabbitmq.messaging-prod.svc
+      - SPRING_RABBITMQ_PORT=5671
+      - SPRING_RABBITMQ_SSL_ENABLED=true

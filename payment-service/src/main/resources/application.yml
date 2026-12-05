@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: payment-service
+  # Defaults for running on your machine against the docker compose Postgres and RabbitMQ.
+  # Docker and Kubernetes override them with environment variables (SPRING_DATASOURCE_URL, ...).
+  datasource:
+    url: jdbc:postgresql://localhost:5433/payments
+    username: test
+    password: "123"
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+  jpa:
+    open-in-view: false
+    hibernate:
+      # The tables come from database/tables/payments. Startup fails if they do not match.
+      ddl-auto: validate
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: test
+    password: "123"
+    publisher-confirm-type: simple
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  shutdown: graceful
+
+payment:
+  supported-currencies: NZD,AUD,USD
+  outbox:
+    poll-interval: 1s
+    batch-size: 50
+    confirm-timeout: 5s
