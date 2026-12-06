@@ -7,8 +7,12 @@
 ## Local run
 
 ```bash
-# Requires Docker. After a table change, reset with: docker compose down -v
-docker compose up --build
+# Requires Docker
+docker compose down -v              # reset: remove containers and data, so the tables are recreated
+docker compose up --build           # build and start all apps, PostgreSQL and RabbitMQ
+
+./gradlew test                      # unit and integration tests, every module
+./gradlew :payment-service:test     # one module
 ```
 
 | Services | Usage |
@@ -94,11 +98,6 @@ One PostgreSQL server holds **a database per app** in this exercise. Each app re
 
 - **Unit tests:** validation, money, the vendor XML parser, the HTTP clients, the inbox processor and the outbox relay are tested on their own, without Spring.
 - **Integration tests:** each app runs end to end against real PostgreSQL and RabbitMQ in Testcontainers, with failures such as a broker outage reproduced rather than mocked.
-
-```bash
-./gradlew test                      # every module; Docker must be running
-./gradlew :payment-service:test     # one module
-```
 
 The edge cases they cover:
 
