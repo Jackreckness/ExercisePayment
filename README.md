@@ -19,11 +19,11 @@ docker compose up --build
 
 ### Assumptions
 
+- Fraud screening does not block the ledger, so a payment is posted to the ledger whatever the screening outcome.
 - NZ account numbers: the format is checked, not the checksum.
 - NZD, AUD and USD are supported, and the list is configured.
 - Current solution ties to PostgreSQL, uses feature like 'FOR UPDATE SKIP LOCKED', 'ON CONFLICT DO NOTHING' and 'timestamptz' for simplification.
 - Only the 'decision' is taken from the simulated fraud screening API; other fields such as the risk score and reasons are ignored in this exercise.
-- Fraud screening does not block the ledger, so a payment is posted to the ledger whatever the screening outcome.
 
 ## Key design decisions
 
@@ -74,9 +74,9 @@ Each consumer persists incoming messages in an inbox_event table with deduplicat
 - **Scale:** amounts are normalised to the currency's own scale (e.g. NZD 2 digits). This keeps the  hash and responses stable: Input 125.5 and 125.50 become the same.
 - **Response:** money outputs into a JSON `{"value": "1250.00", "currency": "NZD"}`, with the value as a string so clients will not accidentally parse it as a float.
 
-### 7. Fraud screening provider
+### 7. Fraud screening
 
-- **Timeouts and rate limits:** a slow or silent provider is expected. A timeout, HTTP 408 or 429 is retried; any other 4xx fails at once.
+- **Provider timeouts and rate limits:** a slow or silent provider is expected. A timeout, HTTP 408 or 429 is retried; any other 4xx fails at once.
 - **Errors on HTTP 200:** the body is always parsed. An error in the body is treated as a failure, even with HTTP 200, and a decision returned with a 500 is not used.
 - **Defensive XML:** JAXB maps only the elements this service reads, so new vendor fields are ignored. DTDs and external entities (XXE) are disabled.
 - **Stub and config:** locally, the vendor is simulated in-process by a RestClient interceptor, not a separate HTTP server. Deployed environments call the real provider: the Kubernetes ConfigMap sets FRAUD_FAKE_ENABLED=false and the provider URL, and the API key comes from a Secret.
@@ -92,7 +92,7 @@ One PostgreSQL server holds **a database per app** in this exercise. Each app re
 
 ### Unit and integration tests
 
-- **Unit tests:** validation, money, the vendor XML parser, the HTTP clients and the inbox processor are tested on their own, without Spring.
+- **Unit tests:** validation, money, the vendor XML parser, the HTTP clients, the inbox processor and the outbox relay are tested on their own, without Spring.
 - **Integration tests:** each app runs end to end against real PostgreSQL and RabbitMQ in Testcontainers, with failures such as a broker outage reproduced rather than mocked.
 
 ```bash
@@ -139,12 +139,7 @@ docker compose exec -T postgres psql -U test -d payments -f - < load-test/verify
 | Duplicate pairs answered 200 with the same payment | 300 / 300 |
 | Errors / failed checks | 0% / 0% |
 | Latency p50 / p95 / p99 | 5 ms / 11 ms / 34 ms |
-| Events left unpublished in the outbox | 0 |
-| Notifications recorded (distinct payments) | 3,000 (3,000) |
-| Ledger debits (distinct payments) | 3,000 (3,000) |
-| Fraud screening DONE / FAILED | 2,989 / 11 |
 
-*The 11 FAILED events hit the fake provider's 30% error rate on all 5 attempts, close to the expected 0.3^5 × 3,000 ≈ 7.*
 
 | Event processing | p50 | p95 | p99 |
 |---|---|---|---|
