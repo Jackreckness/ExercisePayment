@@ -17,21 +17,22 @@ public class PaymentServiceClient {
 
     private final RestClient restClient;
     private final JsonMapper jsonMapper;
+    private enum ScreeningOutcome { COMPLETED, FAILED }
 
     public PaymentServiceClient(RestClient restClient, JsonMapper jsonMapper) {
         this.restClient = restClient;
         this.jsonMapper = jsonMapper;
     }
 
-    record ScreeningUpdate(String status, FraudDecision decision) {
+    record ScreeningUpdate(ScreeningOutcome status, FraudDecision decision) {
     }
 
     public void recordDecision(UUID paymentId, FraudDecision decision) {
-        send(paymentId, new ScreeningUpdate("COMPLETED", decision));
+        send(paymentId, new ScreeningUpdate(ScreeningOutcome.COMPLETED, decision));
     }
 
     public void recordFailure(UUID paymentId) {
-        send(paymentId, new ScreeningUpdate("FAILED", null));
+        send(paymentId, new ScreeningUpdate(ScreeningOutcome.FAILED, null));
     }
 
     /**
