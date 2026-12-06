@@ -71,10 +71,13 @@ public class PaymentService {
                 request.destination().name(), request.destination().accountNumber(), amount,
                 request.reference(), request.requestedExecutionDate(), Instant.now(clock));
         try {
+            // One transaction: the payment and its outbox event are saved together or not at all.
             Payment created = transaction.execute(status -> insertWithEvent(payment));
             log.info("Accepted payment {} for {}", created.getId(), amount);
             return new PaymentSubmission(created, true);
         } catch (DataIntegrityViolationException e) {
+            // A concurrent request with the same key won the race (unique constraint):
+            // return its payment, or 409 if the details differ.
             Payment winner = payments.findByIdempotencyKey(idempotencyKey).orElseThrow(() -> e);
             return replay(winner, requestHash);
         }

@@ -48,16 +48,20 @@ public class FraudScreeningClient {
     }
 
     private FraudDecision interpret(HttpStatusCode status, String body) {
+        // Request timeout or rate limit, so try again later.
         if (status.value() == 408 || status.value() == 429) {
-            // Request timeout or rate limit: the provider is busy, so try again later.
             throw new RuntimeException("fraud provider answered HTTP " + status.value());
         }
+
+        // Other 4xx: e.g our request is wrong, so sending it again will not help.
         if (status.is4xxClientError()) {
-            // Our request is wrong (or our credentials are). Sending it again will not help.
             throw new NonRetryableException("fraud provider refused the request with HTTP " + status.value());
         }
+
         // Read the body whatever the status: errors arrive with 200 as well as 500.
         FraudDecision decision = parser.parse(body);
+
+        // Any other non-2xx (e.g. 5xx): retry, and don't trust a decision that came with it.
         if (!status.is2xxSuccessful()) {
             throw new RuntimeException("fraud provider answered HTTP " + status.value());
         }
