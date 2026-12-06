@@ -25,6 +25,7 @@ docker compose up --build           # build and start all apps, PostgreSQL and R
 
 - Fraud screening does not block the ledger, so a payment is posted to the ledger whatever the screening outcome.
 - NZ account numbers: the format is checked, not the checksum.
+- requestedExecutionDate is a New Zealand date, whatever the client's time zone.
 - NZD, AUD and USD are supported, and the list is configured.
 - Current solution ties to PostgreSQL, uses feature like 'FOR UPDATE SKIP LOCKED', 'ON CONFLICT DO NOTHING' and 'timestamptz' for simplification.
 - Only the 'decision' is taken from the simulated fraud screening API; other fields such as the risk score and reasons are ignored in this exercise.

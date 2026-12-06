@@ -15,6 +15,7 @@ public record PaymentRequest(
         @NotNull @Valid Destination destination,
         @NotNull @Valid MoneyDto amount,
         @NotBlank @Size(max = 35) String reference,
+        // A New Zealand date, whatever the client's time zone.
         @NotNull LocalDate requestedExecutionDate) {
 
     // Currently only supports New Zealand account numbers in the format 02-0500-0123456-00.
